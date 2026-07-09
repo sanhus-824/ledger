@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>記帳本</title>
+<style>
+:root { color-scheme: light; }
+* { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+body { font-family:"PingFang TC",-apple-system,sans-serif; background:#f4f6f4; color:#1e2a1e; padding-bottom:50px; }
+.topbar { background:#2F5233; color:#fff; padding:calc(env(safe-area-inset-top) + 14px) 18px 14px; position:sticky; top:0; z-index:10; display:flex; justify-content:space-between; align-items:center; }
+.topbar h1 { font-size:17px; }
+.topbar .sub { font-size:11px; opacity:.75; margin-top:2px; }
+select { border:none; border-radius:8px; padding:6px 10px; font-size:14px; background:#fff; color:#1e2a1e; }
+.wrap { max-width:640px; margin:0 auto; padding:14px; }
+.cards { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+.card { background:#fff; border-radius:14px; padding:12px; box-shadow:0 1px 3px rgba(0,0,0,.06); }
+.card .lbl { font-size:11px; color:#7a857a; }
+.card .val { font-size:17px; font-weight:700; margin-top:4px; }
+.panel { background:#fff; border-radius:14px; padding:16px; margin-top:12px; box-shadow:0 1px 3px rgba(0,0,0,.06); }
+.panel h2 { font-size:13px; color:#4a554a; margin-bottom:12px; }
+.donutrow { display:flex; align-items:center; gap:18px; }
+.donut { width:130px; height:130px; border-radius:50%; flex-shrink:0; position:relative; }
+.donut::after { content:""; position:absolute; inset:32px; background:#fff; border-radius:50%; }
+.legend { flex:1; font-size:12px; }
+.legend div { display:flex; align-items:center; gap:6px; margin-bottom:5px; }
+.legend .sw { width:10px; height:10px; border-radius:3px; flex-shrink:0; }
+.legend .pc { margin-left:auto; color:#7a857a; }
+.mbars { display:flex; align-items:flex-end; gap:14px; height:120px; padding:0 6px; }
+.mbar { flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; height:100%; justify-content:flex-end; }
+.mbar .b { width:100%; max-width:56px; background:#B9CBB9; border-radius:6px 6px 0 0; }
+.mbar.on .b { background:#2F5233; }
+.mbar .t { font-size:10px; color:#7a857a; }
+.mbar .v { font-size:10px; color:#4a554a; font-weight:600; }
+.chips { display:flex; gap:6px; margin-top:12px; overflow-x:auto; padding-bottom:4px; }
+.chip { font-size:12px; padding:6px 12px; border-radius:999px; background:#fff; border:1px solid #d5ddd5; white-space:nowrap; color:#3a453a; }
+.chip.on { background:#2F5233; color:#fff; border-color:#2F5233; }
+.day { margin-top:14px; }
+.day .dh { font-size:12px; color:#7a857a; margin:0 4px 6px; display:flex; justify-content:space-between; }
+.txn { background:#fff; border-radius:12px; padding:11px 13px; display:flex; align-items:center; gap:11px; margin-bottom:6px; box-shadow:0 1px 2px rgba(0,0,0,.05); }
+.txn .ic { width:36px; height:36px; border-radius:10px; background:#eef3ee; display:flex; align-items:center; justify-content:center; font-size:17px; flex-shrink:0; }
+.txn .info { flex:1; min-width:0; }
+.txn .m { font-size:14px; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.txn .c { font-size:11px; color:#8a958a; margin-top:2px; }
+.txn .amt { font-size:15px; font-weight:700; white-space:nowrap; }
+.foot { text-align:center; font-size:11px; color:#9aa59a; margin-top:22px; line-height:1.6; }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div><h1>記帳本</h1><div class="sub" id="sub"></div></div>
+  <select id="monthSel"></select>
+</div>
+<div class="wrap">
+  <div class="cards">
+    <div class="card"><div class="lbl">本期總支出</div><div class="val" id="vTotal">–</div></div>
+    <div class="card"><div class="lbl">筆數</div><div class="val" id="vCount">–</div></div>
+    <div class="card"><div class="lbl">單筆最高</div><div class="val" id="vMax">–</div></div>
+  </div>
+  <div class="panel"><h2>分類占比</h2><div class="donutrow"><div class="donut" id="donut"></div><div class="legend" id="legend"></div></div></div>
+  <div class="panel"><h2>每月支出</h2><div class="mbars" id="mbars"></div></div>
+  <div class="chips" id="chips"></div>
+  <div id="list"></div>
+  <div class="foot">資料匯出於 2026/07/09<br>要更新請回到 Mac 上的 Claude 說「更新手機帳本」</div>
+</div>
+<script>
+const TX = [{"date": "2026-05-22", "time": "02:38", "merchant": "APPLE.COM/BILL", "cat": "線上付款", "amt": 650, "region": "IE"}, {"date": "2026-05-27", "time": "17:57", "merchant": "NETFLIX.COM", "cat": "電信服務", "amt": 460, "region": "SG"}, {"date": "2026-06-15", "time": "19:03", "merchant": "高鐵智慧型手機ＩＰｈｏｎｅ", "cat": "交通∕運輸", "amt": 540, "region": "TW"}, {"date": "2026-06-15", "time": "19:25", "merchant": "統一超商－Ａ１８", "cat": "超市∕量販", "amt": 20, "region": "TW"}, {"date": "2026-06-15", "time": "20:32", "merchant": "(待銀行更新)", "cat": "交通∕運輸", "amt": 394, "region": "TW"}, {"date": "2026-06-15", "time": "21:32", "merchant": "(待銀行更新)", "cat": "餐飲", "amt": 191, "region": "TW"}, {"date": "2026-06-16", "time": "00:23", "merchant": "桃園捷運Ａ１８站閘門", "cat": "交通∕運輸", "amt": 35, "region": "TW"}, {"date": "2026-06-16", "time": "10:18", "merchant": "寶雅生活館彰化中正店", "cat": "百貨公司", "amt": 209, "region": "TW"}, {"date": "2026-06-16", "time": "10:37", "merchant": "全聯福利中心－彰安", "cat": "超市∕量販", "amt": 742, "region": "TW"}, {"date": "2026-06-16", "time": "12:55", "merchant": "(待銀行更新)", "cat": "電信服務", "amt": 98, "region": "TW"}, {"date": "2026-06-16", "time": "13:01", "merchant": "(待銀行更新)", "cat": "電信服務", "amt": 300, "region": "TW"}, {"date": "2026-06-16", "time": "13:48", "merchant": "中油－彰化中山路二站", "cat": "加油站", "amt": 127, "region": "TW"}, {"date": "2026-06-16", "time": "17:49", "merchant": "(待銀行更新)", "cat": "餐飲", "amt": 195, "region": "TW"}, {"date": "2026-06-17", "time": "13:19", "merchant": "(待銀行更新)", "cat": "醫療救護∕整型", "amt": 360, "region": "TW"}, {"date": "2026-06-17", "time": "13:30", "merchant": "(待銀行更新)", "cat": "餐飲", "amt": 155, "region": "TW"}, {"date": "2026-06-17", "time": "20:37", "merchant": "統一超商－大陽", "cat": "超市∕量販", "amt": 32, "region": "TW"}, {"date": "2026-06-18", "time": "11:37", "merchant": "OPENAI *CHATGPT SUBSCR", "cat": "家電∕３Ｃ通訊", "amt": 690, "region": "US"}, {"date": "2026-06-18", "time": "12:45", "merchant": "全聯福利中心－彰化延平", "cat": "超市∕量販", "amt": 97, "region": "TW"}, {"date": "2026-06-18", "time": "14:36", "merchant": "(待銀行更新)", "cat": "超市∕量販", "amt": 20, "region": "TW"}, {"date": "2026-06-18", "time": "15:11", "merchant": "(待銀行更新)", "cat": "餐飲", "amt": 115, "region": "TW"}, {"date": "2026-06-19", "time": "09:13", "merchant": "全家便利商店－彰化彰興店", "cat": "超市∕量販", "amt": 35, "region": "TW"}, {"date": "2026-06-19", "time": "11:11", "merchant": "(待銀行更新)", "cat": "電信服務", "amt": 1599, "region": "TW"}, {"date": "2026-06-19", "time": "15:28", "merchant": "樂購蝦皮股份有限公司", "cat": "美容美髮保養", "amt": 308, "region": "TW"}, {"date": "2026-06-19", "time": "18:56", "merchant": "(待銀行更新)", "cat": "餐飲", "amt": 189, "region": "TW"}, {"date": "2026-06-20", "time": "07:42", "merchant": "全家便利商店彰化大通店", "cat": "超市∕量販", "amt": 120, "region": "TW"}, {"date": "2026-06-20", "time": "19:51", "merchant": "寶雅生活館彰化中正店", "cat": "百貨公司", "amt": 379, "region": "TW"}, {"date": "2026-06-20", "time": "19:57", "merchant": "全聯福利中心－彰安", "cat": "超市∕量販", "amt": 65, "region": "TW"}, {"date": "2026-06-21", "time": "20:39", "merchant": "燦坤３Ｃ－彰化中正店", "cat": "家電∕３Ｃ通訊", "amt": 798, "region": "TW"}, {"date": "2026-06-21", "time": "20:55", "merchant": "全聯福利中心－彰安", "cat": "超市∕量販", "amt": 148, "region": "TW"}, {"date": "2026-06-22", "time": "11:03", "merchant": "APPLE.COM/BILL", "cat": "線上付款", "amt": 260, "region": "IE"}, {"date": "2026-06-22", "time": "15:44", "merchant": "小北百貨－彰中店", "cat": "家具家飾裝潢", "amt": 79, "region": "TW"}, {"date": "2026-06-22", "time": "20:00", "merchant": "(待銀行更新)", "cat": "家具家飾裝潢", "amt": 1000, "region": "TW"}, {"date": "2026-06-23", "time": "12:49", "merchant": "山隆通運彰化站", "cat": "加油站", "amt": 113, "region": "TW"}, {"date": "2026-06-23", "time": "19:13", "merchant": "全聯福利中心－彰化延平", "cat": "超市∕量販", "amt": 158, "region": "TW"}, {"date": "2026-06-24", "time": "10:56", "merchant": "KASIKORN BANK PLC", "cat": "線上繳費", "amt": 2300, "region": "HK"}, {"date": "2026-06-24", "time": "13:17", "merchant": "KASIKORN BANK PLC", "cat": "線上繳費", "amt": 2300, "region": "HK"}, {"date": "2026-06-25", "time": "18:56", "merchant": "全聯福利中心－彰化延平", "cat": "超市∕量販", "amt": 356, "region": "TW"}, {"date": "2026-06-28", "time": "01:29", "merchant": "NETFLIX.COM", "cat": "電信服務", "amt": 460, "region": "SG"}, {"date": "2026-06-28", "time": "18:19", "merchant": "全聯福利中心－彰化延平", "cat": "超市∕量販", "amt": 208, "region": "TW"}, {"date": "2026-06-28", "time": "18:55", "merchant": "(待銀行更新)", "cat": "餐飲", "amt": 162, "region": "TW"}, {"date": "2026-06-29", "time": "15:05", "merchant": "(待銀行更新)", "cat": "超市∕量販", "amt": 860, "region": "TW"}, {"date": "2026-06-29", "time": "16:38", "merchant": "(待銀行更新)", "cat": "餐飲", "amt": 904, "region": "TW"}, {"date": "2026-06-29", "time": "19:28", "merchant": "大樹連鎖藥局－彰化民族店", "cat": "醫療救護∕整型", "amt": 280, "region": "TW"}, {"date": "2026-06-30", "time": "10:12", "merchant": "AGODA.COM JX TPE-CNX", "cat": "旅行社", "amt": 16241, "region": "SG"}, {"date": "2026-06-30", "time": "12:47", "merchant": "全聯福利中心－彰化延平", "cat": "超市∕量販", "amt": 46, "region": "TW"}, {"date": "2026-06-30", "time": "13:11", "merchant": "(待銀行更新)", "cat": "餐飲", "amt": 90, "region": "TW"}, {"date": "2026-06-30", "time": "19:14", "merchant": "全聯福利中心－彰化延平", "cat": "超市∕量販", "amt": 258, "region": "TW"}, {"date": "2026-07-02", "time": "10:44", "merchant": "Battle.net", "cat": "線上付款", "amt": 1160, "region": "US"}, {"date": "2026-07-02", "time": "19:06", "merchant": "全聯福利中心－彰化延平", "cat": "超市∕量販", "amt": 129, "region": "TW"}, {"date": "2026-07-03", "time": "12:53", "merchant": "山隆通運彰化站", "cat": "加油站", "amt": 104, "region": "TW"}, {"date": "2026-07-04", "time": "12:12", "merchant": "(待銀行更新)", "cat": "餐飲", "amt": 202, "region": "TW"}, {"date": "2026-07-04", "time": "15:06", "merchant": "Trip.com", "cat": "旅行社", "amt": 1215, "region": "GB"}, {"date": "2026-07-04", "time": "18:55", "merchant": "(待銀行更新)", "cat": "餐飲", "amt": 372, "region": "TW"}, {"date": "2026-07-05", "time": "12:23", "merchant": "(待銀行更新)", "cat": "餐飲", "amt": 196, "region": "TW"}, {"date": "2026-07-05", "time": "18:30", "merchant": "(待銀行更新)", "cat": "餐飲", "amt": 501, "region": "TW"}, {"date": "2026-07-05", "time": "19:30", "merchant": "全聯福利中心－彰化延平", "cat": "超市∕量販", "amt": 46, "region": "TW"}, {"date": "2026-07-06", "time": "18:12", "merchant": "全聯福利中心－彰化延平", "cat": "超市∕量販", "amt": 307, "region": "TW"}, {"date": "2026-07-06", "time": "19:51", "merchant": "AGODA.COM PR MNL-TPE", "cat": "旅行社", "amt": 8862, "region": "SG"}, {"date": "2026-07-07", "time": "19:06", "merchant": "全聯福利中心－彰化延平", "cat": "超市∕量販", "amt": 165, "region": "TW"}];
+const CATICON={'超市∕量販':'🛒','餐飲':'🍜','旅行社':'✈️','線上繳費':'💳','電信服務':'📱','家電∕３Ｃ通訊':'💻','線上付款':'🌐','家具家飾裝潢':'🛋️','交通∕運輸':'🚄','百貨公司':'🏬','醫療救護∕整型':'💊','美容美髮保養':'💈','加油站':'⛽'};
+const PALETTE=['#2F5233','#5B8A5F','#8FBC8F','#C9A227','#B5651D','#6B7FA3','#A35D6A','#7E6BA3','#4A8A8A','#999999','#CC7777','#77AA99','#AAAA88'];
+let selMonth=localStorage.getItem('lm')||'', selCat='';
+const fmt=n=>'NT$'+n.toLocaleString();
+const monthOf=t=>t.date.slice(0,7);
+TX.sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));
+function render(){
+  const months=[...new Set(TX.map(monthOf))].sort().reverse();
+  if(!months.includes(selMonth)) selMonth=months[0];
+  const sel=document.getElementById('monthSel');
+  sel.innerHTML=months.map(m=>'<option value="'+m+'"'+(m===selMonth?' selected':'')+'>'+m.replace('-','年')+'月</option>').join('');
+  sel.onchange=()=>{selMonth=sel.value;localStorage.setItem('lm',selMonth);selCat='';render();};
+  const mtx=TX.filter(t=>monthOf(t)===selMonth);
+  document.getElementById('vTotal').textContent=fmt(mtx.reduce((s,t)=>s+t.amt,0));
+  document.getElementById('vCount').textContent=mtx.length+' 筆';
+  document.getElementById('vMax').textContent=mtx.length?fmt(Math.max(...mtx.map(t=>t.amt))):'–';
+  const byCat={};
+  mtx.forEach(t=>byCat[t.cat]=(byCat[t.cat]||0)+t.amt);
+  const cats=Object.entries(byCat).sort((a,b)=>b[1]-a[1]);
+  const total=cats.reduce((s,c)=>s+c[1],0)||1;
+  let acc=0, stops=[];
+  cats.forEach((c,i)=>{const from=acc/total*360; acc+=c[1]; stops.push(PALETTE[i%PALETTE.length]+' '+from+'deg '+(acc/total*360)+'deg');});
+  document.getElementById('donut').style.background='conic-gradient('+stops.join(',')+')';
+  document.getElementById('legend').innerHTML=cats.slice(0,7).map((c,i)=>
+    '<div><span class="sw" style="background:'+PALETTE[i%PALETTE.length]+'"></span>'+c[0]+'<span class="pc">'+Math.round(c[1]/total*100)+'% · '+fmt(c[1])+'</span></div>').join('')
+    +(cats.length>7?'<div style="color:#9aa59a">…其餘 '+(cats.length-7)+' 類</div>':'');
+  const mAgg={};
+  TX.forEach(t=>mAgg[monthOf(t)]=(mAgg[monthOf(t)]||0)+t.amt);
+  const mKeys=Object.keys(mAgg).sort();
+  const mx=Math.max(...Object.values(mAgg));
+  document.getElementById('mbars').innerHTML=mKeys.map(k=>
+    '<div class="mbar'+(k===selMonth?' on':'')+'"><div class="v">'+(mAgg[k]>=1000?(mAgg[k]/1000).toFixed(1)+'k':mAgg[k])+'</div><div class="b" style="height:'+Math.max(6,mAgg[k]/mx*80)+'%"></div><div class="t">'+k.slice(2).replace('-','/')+'</div></div>').join('');
+  if(!cats.some(c=>c[0]===selCat)) selCat='';
+  document.getElementById('chips').innerHTML=
+    '<div class="chip'+(selCat===''?' on':'')+'" data-c="">全部</div>'+
+    cats.map(c=>'<div class="chip'+(c[0]===selCat?' on':'')+'" data-c="'+c[0]+'">'+(CATICON[c[0]]||'')+' '+c[0]+'</div>').join('');
+  document.querySelectorAll('.chip').forEach(ch=>ch.onclick=()=>{selCat=ch.dataset.c;render();});
+  const ftx=selCat?mtx.filter(t=>t.cat===selCat):mtx;
+  const byDay={};
+  ftx.forEach(t=>{(byDay[t.date]=byDay[t.date]||[]).push(t);});
+  document.getElementById('list').innerHTML=Object.keys(byDay).sort().reverse().map(d=>{
+    const day=byDay[d], sum=day.reduce((s,t)=>s+t.amt,0);
+    const wd=['日','一','二','三','四','五','六'][new Date(d).getDay()];
+    return '<div class="day"><div class="dh"><span>'+d.slice(5).replace('-','/')+' (週'+wd+')</span><span>'+fmt(sum)+'</span></div>'+
+      day.map(t=>'<div class="txn"><div class="ic">'+(CATICON[t.cat]||'💰')+'</div><div class="info"><div class="m">'+t.merchant+'</div><div class="c">'+t.cat+' · '+t.time+(t.region&&t.region!=='TW'?' · '+t.region:'')+'</div></div><div class="amt">'+fmt(t.amt)+'</div></div>').join('')+'</div>';
+  }).join('');
+  document.getElementById('sub').textContent='共 '+TX.length+' 筆消費紀錄';
+}
+render();
+</script>
+</body>
+</html>
